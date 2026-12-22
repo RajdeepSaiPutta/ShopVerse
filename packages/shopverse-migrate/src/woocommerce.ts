@@ -60,6 +60,8 @@ export function fromWoo(table: CsvTable): MapResult {
 
   const products: ShopVerseProduct[] = [];
   const byId = new Map<string, ShopVerseProduct>();
+  const usedSlugs = new Set<string>();
+  const usedSkus = new Set<string>();
 
   // ── Pass 1: simple + variable products ──────────────────────────────────────
   for (const row of table.rows) {
@@ -77,9 +79,30 @@ export function fromWoo(table: CsvTable): MapResult {
       published !== '0' && published !== '-1' && published !== 'false';
     const { basePrice, discountPct } = effectivePrice(row);
 
+    const id = (row['ID'] ?? '').trim();
+    let slug = slugify(name);
+    if (!slug) {
+      // Names with no ASCII letters produce an empty slug. Fall back to
+      // woo-<ID>, bumped with a numeric suffix on collision with any slug
+      // or SKU already seen in this file.
+      const base = id ? slugify(`woo-${id}`) : '';
+      if (base && base !== 'woo') {
+        slug = base;
+        let n = 2;
+        while (usedSlugs.has(slug) || usedSkus.has(slug)) {
+          slug = `${base}-${n}`;
+          n++;
+        }
+      } else {
+        warnings.push(
+          `Product "${name}" has an empty slug and no ID for a fallback — left empty for review.`,
+        );
+      }
+    }
+
     const product: ShopVerseProduct = {
       name,
-      slug: slugify(name),
+      slug,
       description: stripHtml(row['Description'] || row['Short description'] || ''),
       brand: row['Brand'] ?? '',
       category: firstCategory(row['Categories'] ?? ''),
@@ -102,8 +125,14 @@ export function fromWoo(table: CsvTable): MapResult {
       });
     }
 
+    if (slug) usedSlugs.add(slug);
+    const explicitSku = (row['SKU'] ?? '').trim();
+    if (explicitSku) usedSkus.add(explicitSku);
+    for (const variant of product.variants) {
+      if (variant.sku) usedSkus.add(variant.sku);
+    }
+
     products.push(product);
-    const id = row['ID'] ?? '';
     if (id) byId.set(id, product);
   }
 

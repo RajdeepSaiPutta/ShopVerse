@@ -63,4 +63,64 @@ describe('fromWoo', () => {
     const { products } = run('1,simple,A,Hidden,0,,5.00,,Misc,,,,,,');
     expect(products[0].isActive).toBe(false);
   });
+
+  it('falls back to woo-<ID> slugs and SKUs for names with no ASCII letters', () => {
+    const { products, warnings } = run(
+      '101,simple,,茶杯,1,,12,,,,,,,,\n' +
+        '102,simple,,茶壶,1,,28,,,,,,,,\n' +
+        '103,simple,BOX-7,礼盒,1,,35,,,,,,,,\n' +
+        '104,simple,,Coffee Mug,1,,14,,,,,,,,',
+    );
+    expect(products.map((p) => p.slug)).toEqual([
+      'woo-101',
+      'woo-102',
+      'woo-103',
+      'coffee-mug',
+    ]);
+    expect(products.map((p) => p.variants[0].sku)).toEqual([
+      'woo-101',
+      'woo-102',
+      'BOX-7',
+      'coffee-mug',
+    ]);
+    expect(products.map((p) => p.name)).toEqual([
+      '茶杯',
+      '茶壶',
+      '礼盒',
+      'Coffee Mug',
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('derives the same fallback slugs when rows arrive in reverse order', () => {
+    const rows = [
+      '101,simple,,茶杯,1,,12,,,,,,,,',
+      '102,simple,,茶壶,1,,28,,,,,,,,',
+      '104,simple,,Coffee Mug,1,,14,,,,,,,,',
+    ];
+    const slugByName = (products: ReturnType<typeof run>['products']) =>
+      Object.fromEntries(products.map((p) => [p.name, p.slug]));
+    const forward = slugByName(run(rows.join('\n')).products);
+    const reversed = slugByName(run([...rows].reverse().join('\n')).products);
+    expect(reversed).toEqual(forward);
+    expect(forward['茶杯']).toBe('woo-101');
+  });
+
+  it('leaves the slug empty with a warning when no ID exists for a fallback', () => {
+    const { products, warnings } = run(',simple,,茶杯,1,,12,,,,,,,,');
+    expect(products[0].slug).toBe('');
+    expect(products[0].variants[0].sku).toBe('');
+    expect(
+      warnings.some((w) => w.includes('no ID for a fallback')),
+    ).toBe(true);
+  });
+
+  it('bumps a fallback slug that collides with an existing slug', () => {
+    const { products } = run(
+      '999,simple,OTHER-1,woo-101,1,,5,,,,,,,,\n' +
+        '101,simple,,茶杯,1,,12,,,,,,,,',
+    );
+    expect(products.map((p) => p.slug)).toEqual(['woo-101', 'woo-101-2']);
+    expect(products[1].variants[0].sku).toBe('woo-101-2');
+  });
 });
