@@ -13,6 +13,29 @@ import {
 } from './normalize';
 
 /**
+ * Current Shopify exports renamed a few columns (URL handle, SKU, Price,
+ * Option1 name/value). Read the canonical name first, then its alias, so
+ * old and current exports map through the same code path.
+ */
+const HEADER_ALIASES: Record<string, string[]> = {
+  Handle: ['URL handle'],
+  'Variant SKU': ['SKU'],
+  'Variant Price': ['Price'],
+  'Option1 Name': ['Option1 name'],
+  'Option1 Value': ['Option1 value'],
+};
+
+function cell(row: Record<string, string>, canonical: string): string {
+  const direct = row[canonical] ?? '';
+  if (direct !== '') return direct;
+  for (const alias of HEADER_ALIASES[canonical] ?? []) {
+    const value = row[alias] ?? '';
+    if (value !== '') return value;
+  }
+  return '';
+}
+
+/**
  * Map a Shopify `products_export.csv` into ShopVerse products.
  *
  * Shopify emits ONE ROW PER VARIANT; product-level fields (Title, Body,
@@ -29,7 +52,7 @@ export function fromShopify(table: CsvTable): MapResult {
   const order: string[] = [];
   const groups = new Map<string, Record<string, string>[]>();
   for (const row of table.rows) {
-    const handle = row['Handle'] ?? '';
+    const handle = cell(row, 'Handle');
     if (!handle) {
       skipped++;
       continue;
@@ -66,21 +89,21 @@ export function fromShopify(table: CsvTable): MapResult {
 
     rows.forEach((r, idx) => {
       const hasVariant =
-        (r['Variant SKU'] ?? '') !== '' ||
-        (r['Variant Price'] ?? '') !== '' ||
-        (r['Option1 Value'] ?? '') !== '';
+        cell(r, 'Variant SKU') !== '' ||
+        cell(r, 'Variant Price') !== '' ||
+        cell(r, 'Option1 Value') !== '';
       if (!hasVariant) return;
 
       const { size, color } = deriveSizeColor([
-        { name: r['Option1 Name'] ?? '', value: r['Option1 Value'] ?? '' },
+        { name: cell(r, 'Option1 Name'), value: cell(r, 'Option1 Value') },
         { name: r['Option2 Name'] ?? '', value: r['Option2 Value'] ?? '' },
         { name: r['Option3 Name'] ?? '', value: r['Option3 Value'] ?? '' },
       ]);
       const { basePrice, discountPct } = priceToBaseAndDiscount(
-        toNumber(r['Variant Price']),
+        toNumber(cell(r, 'Variant Price')),
         toNumber(r['Variant Compare At Price']),
       );
-      const sku = r['Variant SKU'] || `${handle}-${idx + 1}`;
+      const sku = cell(r, 'Variant SKU') || `${handle}-${idx + 1}`;
       const stock = Math.max(0, Math.trunc(toNumber(r['Variant Inventory Qty'])));
 
       variants.push({ size, color, sku, stock });

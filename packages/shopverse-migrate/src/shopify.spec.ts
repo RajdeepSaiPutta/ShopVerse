@@ -2,6 +2,7 @@
 // See LICENSE in the project root for license information.
 
 import { parseCsvTable } from './csv';
+import { importProducts } from './import';
 import { fromShopify } from './shopify';
 
 const HEADER =
@@ -66,5 +67,44 @@ describe('fromShopify', () => {
     const { products, skipped } = run(',No Handle,,,,,,,Size,S,,,X,1.00,,1,');
     expect(products).toHaveLength(0);
     expect(skipped).toBe(1);
+  });
+
+  it('maps current Shopify headers to the same product as old headers', () => {
+    const newHeader =
+      'URL handle,Title,Body (HTML),Vendor,Product Category,Type,Tags,Published,' +
+      'Option1 name,Option1 value,Option2 Name,Option2 Value,' +
+      'SKU,Price,Variant Compare At Price,Variant Inventory Qty,Image Src';
+    const rows =
+      'tee,Classic Tee,,Acme,Apparel,,,,Size,Small,Color,Red,TEE-S,19.99,29.99,10,\n' +
+      'tee,,,,,,,,Size,Large,Color,Red,TEE-L,19.99,29.99,5,';
+
+    const oldResult = fromShopify(parseCsvTable(`${HEADER}\n${rows}`));
+    const newResult = fromShopify(parseCsvTable(`${newHeader}\n${rows}`));
+
+    expect(newResult.skipped).toBe(0);
+    expect(newResult.products).toEqual(oldResult.products);
+    expect(newResult.products[0].variants).toEqual([
+      { size: 'Small', color: 'Red', sku: 'TEE-S', stock: 10 },
+      { size: 'Large', color: 'Red', sku: 'TEE-L', stock: 5 },
+    ]);
+    expect(newResult.products[0].basePrice).toBe(oldResult.products[0].basePrice);
+  });
+
+  it('detects and forces Shopify mode with current headers', () => {
+    const newHeader =
+      'URL handle,Title,Body (HTML),Vendor,Product Category,Type,Tags,Published,' +
+      'Option1 name,Option1 value,Option2 Name,Option2 Value,' +
+      'SKU,Price,Variant Compare At Price,Variant Inventory Qty,Image Src';
+    const rows =
+      'tee,Classic Tee,,Acme,Apparel,,,,Size,Small,Color,Red,TEE-S,19.99,29.99,10,\n' +
+      'tee,,,,,,,,Size,Large,Color,Red,TEE-L,19.99,29.99,5,';
+    const csv = `${newHeader}\n${rows}`;
+
+    const auto = importProducts(csv);
+    const forced = importProducts(csv, { platform: 'shopify' });
+
+    expect(auto.source).toBe('shopify');
+    expect(auto.products).toEqual(forced.products);
+    expect(auto.products[0].variants).toHaveLength(2);
   });
 });

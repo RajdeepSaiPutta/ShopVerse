@@ -9,7 +9,7 @@ import { fromWoo } from './woocommerce';
 
 /** Detect the source platform from a CSV's header row. */
 export function detectPlatform(headers: string[]): SourcePlatform {
-  if (headers.includes('Handle')) return 'shopify';
+  if (headers.includes('Handle') || headers.includes('URL handle')) return 'shopify';
   if (headers.includes('Regular price') || headers.includes('In stock?')) {
     return 'woocommerce';
   }
