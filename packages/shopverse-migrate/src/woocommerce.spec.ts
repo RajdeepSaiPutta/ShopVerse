@@ -63,4 +63,49 @@ describe('fromWoo', () => {
     const { products } = run('1,simple,A,Hidden,0,,5.00,,Misc,,,,,,');
     expect(products[0].isActive).toBe(false);
   });
+
+  it('resolves variations by parent SKU with results identical to the ID reference', () => {
+    const parent =
+      '200,variable,TEE,Graphic Tee,1,"<p>Tee</p>",,,Apparel > Shirts,cotton,https://img/tee.jpg,,,Size,Small | Large';
+    const byIdRows =
+      ',variation,TEE-S,,1,,21.00,18.00,,,,7,id:200,Size,Small\n' +
+      ',variation,TEE-L,,1,,21.00,,,,,3,id:200,Size,Large';
+    const bySkuRows =
+      ',variation,TEE-S,,1,,21.00,18.00,,,,7,TEE,Size,Small\n' +
+      ',variation,TEE-L,,1,,21.00,,,,,3,TEE,Size,Large';
+
+    const byId = run(`${parent}\n${byIdRows}`);
+    const bySku = run(`${parent}\n${bySkuRows}`);
+
+    expect(bySku.skipped).toBe(0);
+    expect(bySku.products).toHaveLength(1);
+    expect(bySku.products[0].variants).toEqual(byId.products[0].variants);
+    expect(bySku.products[0].variants).toEqual([
+      { size: 'Small', color: 'Default', sku: 'TEE-S', stock: 7 },
+      { size: 'Large', color: 'Default', sku: 'TEE-L', stock: 3 },
+    ]);
+  });
+
+  it('skips a variation whose parent SKU matches no product', () => {
+    const { products, skipped, warnings } = run(
+      '200,variable,TEE,Graphic Tee,1,,21.00,,,Apparel,,,,,Size,Small\n' +
+        ',variation,TEE-S,,1,,21.00,,,,,7,NOPE,Size,Small',
+    );
+    expect(skipped).toBe(1);
+    expect(warnings.some((w) => w.includes('unknown parent "NOPE"'))).toBe(true);
+    expect(products[0].variants.some((v) => v.sku === 'TEE-S')).toBe(false);
+  });
+
+  it('skips a variation whose parent SKU is ambiguous', () => {
+    const { products, skipped, warnings } = run(
+      '200,variable,TEE,Graphic Tee,1,,21.00,,,Apparel,,,,,Size,Small\n' +
+        '201,variable,TEE,Second Tee,1,,21.00,,,Apparel,,,,,Size,Small\n' +
+        ',variation,TEE-S,,1,,21.00,,,,,7,TEE,Size,Small',
+    );
+    expect(skipped).toBe(1);
+    expect(warnings.some((w) => w.includes('ambiguous parent SKU "TEE"'))).toBe(true);
+    expect(
+      products.some((p) => p.variants.some((v) => v.sku === 'TEE-S')),
+    ).toBe(false);
+  });
 });

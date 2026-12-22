@@ -50,9 +50,10 @@ function effectivePrice(row: Record<string, string>): {
  *
  * Woo mixes three row types: `simple` (standalone), `variable` (a parent
  * shell), and `variation` (a child referencing its parent via `Parent` =
- * `id:<ID>`). Pass 1 builds products from simple/variable rows; pass 2 attaches
- * variations to their parent by `ID`. A variable parent's price is taken from
- * its first variation (parents usually leave price blank).
+ * `id:<ID>` or the parent SKU). Pass 1 builds products from simple/variable
+ * rows; pass 2 attaches variations to their parent by ID or SKU. A variable
+ * parent's price is taken from its first variation (parents usually leave
+ * price blank).
  */
 export function fromWoo(table: CsvTable): MapResult {
   const warnings: string[] = [];
@@ -60,6 +61,10 @@ export function fromWoo(table: CsvTable): MapResult {
 
   const products: ShopVerseProduct[] = [];
   const byId = new Map<string, ShopVerseProduct>();
+  // Parent lookup by SKU: WooCommerce exports prefer SKU over ID when both
+  // exist. A SKU held by two products stays out of this map (ambiguous).
+  const bySku = new Map<string, ShopVerseProduct>();
+  const ambiguousSkus = new Set<string>();
 
   // ── Pass 1: simple + variable products ──────────────────────────────────────
   for (const row of table.rows) {
@@ -105,6 +110,15 @@ export function fromWoo(table: CsvTable): MapResult {
     products.push(product);
     const id = row['ID'] ?? '';
     if (id) byId.set(id, product);
+    const sku = (row['SKU'] ?? '').trim();
+    if (sku && !ambiguousSkus.has(sku)) {
+      if (bySku.has(sku)) {
+        bySku.delete(sku);
+        ambiguousSkus.add(sku);
+      } else {
+        bySku.set(sku, product);
+      }
+    }
   }
 
   // ── Pass 2: variations → their parent product ───────────────────────────────
@@ -112,13 +126,19 @@ export function fromWoo(table: CsvTable): MapResult {
     if ((row['Type'] ?? '').toLowerCase() !== 'variation') continue;
 
     const parentRef = row['Parent'] ?? '';
-    const parentId = parentRef.replace(/^id:/i, '').trim();
-    const product = byId.get(parentId);
+    const ref = parentRef.trim();
+    // ID references win first (existing behavior); a plain SKU reference
+    // resolves through the SKU map when no ID matches.
+    const product = /^id:/i.test(ref)
+      ? byId.get(ref.replace(/^id:/i, '').trim())
+      : (byId.get(ref) ?? bySku.get(ref));
     if (!product) {
       skipped++;
       warnings.push(
         `Variation "${row['SKU'] || row['Name'] || '(unnamed)'}" references ` +
-          `unknown parent "${parentRef}" — skipped.`,
+          (ambiguousSkus.has(ref)
+            ? `ambiguous parent SKU "${parentRef}" — skipped.`
+            : `unknown parent "${parentRef}" — skipped.`),
       );
       continue;
     }
