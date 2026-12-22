@@ -25,6 +25,8 @@ export function detectPlatform(headers: string[]): SourcePlatform {
 export interface ImportOptions {
   /** Force a platform instead of auto-detecting from headers. */
   platform?: SourcePlatform;
+  /** Throw on an unclosed quoted CSV field instead of flushing at EOF. */
+  strict?: boolean;
 }
 
 /**
@@ -32,7 +34,7 @@ export interface ImportOptions {
  * ShopVerse-ingestable `ImportResult` (products + stats + warnings).
  */
 export function importProducts(csv: string, options: ImportOptions = {}): ImportResult {
-  const table: CsvTable = parseCsvTable(csv);
+  const table: CsvTable = parseCsvTable(csv, { strict: options.strict });
   const platform = options.platform ?? detectPlatform(table.headers);
   const mapped = platform === 'shopify' ? fromShopify(table) : fromWoo(table);
 

@@ -40,6 +40,23 @@ describe('parseCsv', () => {
   it('does not emit a trailing empty row for a clean final newline', () => {
     expect(parseCsv('a,b\n1,2\n')).toHaveLength(2);
   });
+
+  it('strict mode throws with the opening line on an unclosed quote', () => {
+    const input = 'name,desc\nMug,"unterminated\nTee,9.99';
+    expect(() => parseCsv(input, { strict: true })).toThrow(
+      'Unclosed quoted field starting on line 2',
+    );
+  });
+
+  it('strict mode accepts a closed multiline quoted field', () => {
+    expect(parseCsv('a,"line1\nline2",c', { strict: true })).toEqual([
+      ['a', 'line1\nline2', 'c'],
+    ]);
+  });
+
+  it('default mode keeps the lenient flush for an unclosed quote', () => {
+    expect(parseCsv('a,"unterminated')).toEqual([['a', 'unterminated']]);
+  });
 });
 
 describe('parseCsvTable', () => {
@@ -54,5 +71,11 @@ describe('parseCsvTable', () => {
 
   it('returns empty for empty input', () => {
     expect(parseCsvTable('')).toEqual({ headers: [], rows: [] });
+  });
+
+  it('passes strict mode through to the parser', () => {
+    expect(() =>
+      parseCsvTable('Name,Desc\nMug,"unterminated', { strict: true }),
+    ).toThrow('Unclosed quoted field starting on line 2');
   });
 });

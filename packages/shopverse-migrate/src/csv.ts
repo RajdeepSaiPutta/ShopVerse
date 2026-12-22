@@ -8,8 +8,17 @@
  * state-machine parser that handles quotes, escaped quotes, CRLF, and a BOM.
  */
 
+export interface ParseCsvOptions {
+  /**
+   * Throw when input ends with a quoted field still open. The error names
+   * the line where the quote opened. Default false keeps the lenient
+   * flush-at-EOF behavior.
+   */
+  strict?: boolean;
+}
+
 /** Parse CSV text into a matrix of raw string cells (header row included). */
-export function parseCsv(input: string): string[][] {
+export function parseCsv(input: string, options: ParseCsvOptions = {}): string[][] {
   // Strip a UTF-8 BOM if present (common in Excel-exported CSVs).
   let text = input;
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
@@ -18,6 +27,8 @@ export function parseCsv(input: string): string[][] {
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
+  let quoteLine = 0;
+  let line = 1;
   let i = 0;
 
   const endField = (): void => {
@@ -45,12 +56,14 @@ export function parseCsv(input: string): string[][] {
         continue;
       }
       field += c;
+      if (c === '\n') line++;
       i += 1;
       continue;
     }
 
     if (c === '"') {
       inQuotes = true;
+      quoteLine = line;
       i += 1;
       continue;
     }
@@ -66,11 +79,16 @@ export function parseCsv(input: string): string[][] {
     }
     if (c === '\n') {
       endRow();
+      line++;
       i += 1;
       continue;
     }
     field += c;
     i += 1;
+  }
+
+  if (options.strict && inQuotes) {
+    throw new Error(`Unclosed quoted field starting on line ${quoteLine}`);
   }
 
   // Flush the trailing field/row unless the input ended on a clean newline.
@@ -88,8 +106,8 @@ export interface CsvTable {
  * Parse CSV into header-keyed row objects, trimming cells and dropping blank
  * lines. Duplicate headers keep the first occurrence's column.
  */
-export function parseCsvTable(input: string): CsvTable {
-  const matrix = parseCsv(input);
+export function parseCsvTable(input: string, options: ParseCsvOptions = {}): CsvTable {
+  const matrix = parseCsv(input, options);
   if (matrix.length === 0) return { headers: [], rows: [] };
 
   const headers = matrix[0].map((h) => h.trim());

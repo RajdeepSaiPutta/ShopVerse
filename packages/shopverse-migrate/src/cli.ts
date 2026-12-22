@@ -93,7 +93,16 @@ function runImport(positionals: string[], flags: Flags): number {
   }
 
   const csv = fs.readFileSync(inputPath, 'utf8');
-  const result = importProducts(csv, platform ? { platform } : {});
+  let result;
+  try {
+    result = importProducts(csv, {
+      platform,
+      strict: flags.strict === true,
+    });
+  } catch (err) {
+    console.error(`error: ${(err as Error).message}`);
+    return 1;
+  }
 
   const outPath = path.resolve(str(flags.out) ?? 'shopverse-import.json');
   fs.writeFileSync(outPath, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
