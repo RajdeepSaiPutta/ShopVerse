@@ -3,6 +3,10 @@
 
 import type { SlotRegistration } from '@/lib/slots';
 import { PriceAlertWidget } from './PriceAlertWidget';
+import { registerPriceAlertsDeDE } from './locales/de-DE';
+
+// Register de-DE strings at plugin load; the host picks the active locale.
+registerPriceAlertsDeDE();
 
 /**
  * @shopverse/plugin-price-alerts frontend registrations.
