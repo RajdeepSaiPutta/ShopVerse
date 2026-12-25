@@ -83,6 +83,16 @@ const pluginsConfig: PluginManifest = {
       workspacePath: './plugins/shopverse-us/src',
       enabled: false,
     },
+    {
+      // Singapore region pack — flat 9% GST TaxStrategy.
+      // DISABLED by default: TaxStrategy is single-mode, so only one region
+      // pack may be active. A Singapore operator sets enabled:true here and
+      // enabled:false on the other region packs above.
+      id: '@shopverse/plugin-singapore',
+      source: 'workspace',
+      workspacePath: './plugins/shopverse-singapore/src',
+      enabled: false,
+    },
   ],
 };
 
