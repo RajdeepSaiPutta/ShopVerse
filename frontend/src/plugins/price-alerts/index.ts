@@ -3,6 +3,10 @@
 
 import type { SlotRegistration } from '@/lib/slots';
 import { PriceAlertWidget } from './PriceAlertWidget';
+import { registerPriceAlertsRuRU } from './locales/ru-RU';
+
+// Register ru-RU strings at plugin load; the host picks the active locale.
+registerPriceAlertsRuRU();
 
 /**
  * @shopverse/plugin-price-alerts frontend registrations.
