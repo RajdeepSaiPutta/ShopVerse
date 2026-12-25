@@ -34,6 +34,29 @@ function firstCategory(raw: string): string {
   return (parts[parts.length - 1] ?? first).trim();
 }
 
+const DECIMAL_COMMA_PRICE = /^-?\d+,\d{1,2}$/;
+
+/** Flag decimal-comma prices ("19,95") that toNumber would read as 1995. */
+function warnDecimalCommaPrices(
+  row: Record<string, string>,
+  warnings: string[],
+): void {
+  const label =
+    (row['SKU'] ?? '').trim() ||
+    (row['ID'] ?? '').trim() ||
+    row['Name'] ||
+    '(unnamed)';
+  for (const column of ['Regular price', 'Sale price'] as const) {
+    const raw = (row[column] ?? '').trim();
+    if (DECIMAL_COMMA_PRICE.test(raw)) {
+      warnings.push(
+        `Product ${label}: ${column} "${raw}" looks like a decimal-comma ` +
+          `value — verify the price before import.`,
+      );
+    }
+  }
+}
+
 function effectivePrice(row: Record<string, string>): {
   basePrice: number;
   discountPct: number;
@@ -75,6 +98,7 @@ export function fromWoo(table: CsvTable): MapResult {
     const published = (row['Published'] ?? '').toLowerCase();
     const isActive =
       published !== '0' && published !== '-1' && published !== 'false';
+    warnDecimalCommaPrices(row, warnings);
     const { basePrice, discountPct } = effectivePrice(row);
 
     const product: ShopVerseProduct = {
@@ -124,6 +148,7 @@ export function fromWoo(table: CsvTable): MapResult {
     }
 
     const { size, color } = deriveSizeColor(wooAttributes(row));
+    warnDecimalCommaPrices(row, warnings);
     const { basePrice, discountPct } = effectivePrice(row);
     product.variants.push({
       size,

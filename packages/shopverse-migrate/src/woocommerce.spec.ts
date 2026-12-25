@@ -63,4 +63,29 @@ describe('fromWoo', () => {
     const { products } = run('1,simple,A,Hidden,0,,5.00,,Misc,,,,,,');
     expect(products[0].isActive).toBe(false);
   });
+
+  it('warns on a decimal-comma regular price and leaves grouped prices alone', () => {
+    const { products, warnings, skipped } = run(
+      '1,simple,P1,Mug,1,,"19,95",,,,,,,,\n' +
+        '2,simple,P2,Pot,1,,"1,299.00",,,,,,,,\n' +
+        '3,simple,P3,Tea,1,,19.95,,,,,,,,',
+    );
+    expect(skipped).toBe(0);
+    expect(products.map((p) => p.basePrice)).toEqual([1995, 1299, 19.95]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('P1');
+    expect(warnings[0]).toContain('Regular price');
+    expect(warnings[0]).toContain('19,95');
+  });
+
+  it('warns on a decimal-comma sale price by column name', () => {
+    const { products, warnings } = run(
+      '4,simple,P4,Mug,1,,29.95,"9,95",,,,,,,,',
+    );
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('P4');
+    expect(warnings[0]).toContain('Sale price');
+    expect(warnings[0]).toContain('9,95');
+    expect(products[0].basePrice).toBeGreaterThan(0);
+  });
 });
