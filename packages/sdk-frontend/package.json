@@ -32,7 +32,8 @@
   "scripts": {
     "build": "tsc",
     "clean": "rimraf dist",
-    "lint": "eslint \"src/**/*.ts\""
+    "lint": "eslint \"src/**/*.ts\"",
+    "test": "npm run build && node --test i18n.test.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
