@@ -16,11 +16,13 @@ import { t } from "@shopverse/sdk-frontend";
 import { registerCartVi } from "./locales/vi";
 import { registerCartZhCN } from "./locales/zh-CN";
 import { registerCartKo } from "./locales/ko-KR";
+import { registerCartFr } from "./locales/fr";
 
 // Register cart strings at module load; the host picks the active locale.
 registerCartVi();
 registerCartZhCN();
 registerCartKo();
+registerCartFr();
 
 export default function CartSidebar() {
   const { data: session } = useSession();

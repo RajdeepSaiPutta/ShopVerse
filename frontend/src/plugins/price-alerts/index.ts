@@ -5,10 +5,12 @@ import type { SlotRegistration } from '@/lib/slots';
 import { PriceAlertWidget } from './PriceAlertWidget';
 import { registerPriceAlertsVi } from './locales/vi';
 import { registerPriceAlertsKo } from './locales/ko-KR';
+import { registerPriceAlertsFr } from './locales/fr';
 
 // Register vi strings at plugin load; the host picks the active locale.
 registerPriceAlertsVi();
 registerPriceAlertsKo();
+registerPriceAlertsFr();
 
 /**
  * @shopverse/plugin-price-alerts frontend registrations.
