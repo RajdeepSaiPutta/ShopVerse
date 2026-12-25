@@ -3,6 +3,7 @@
 
 'use client';
 
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -30,6 +31,7 @@ export function PriceAlertWidget({
   const { data: session } = useSession();
   const router = useRouter();
   const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
 
   const { data: myAlerts } = useQuery({
     queryKey: ['price-alert', productId],
@@ -43,27 +45,40 @@ export function PriceAlertWidget({
     ) ?? false;
 
   async function toggleAlert() {
+    if (busy) return;
     if (!session) {
       router.push('/login');
       return;
     }
-    if (hasAlert) {
-      await priceAlertsApi.delete(productId);
-      qc.invalidateQueries({ queryKey: ['price-alert', productId] });
-      toast.success(t('plugin.priceAlerts.removed', 'Price alert removed'));
-    } else {
-      const effectivePrice = basePrice * (1 - discountPct / 100);
-      await priceAlertsApi.set(
-        productId,
-        Math.round(effectivePrice * 0.9 * 100) / 100,
-      );
-      qc.invalidateQueries({ queryKey: ['price-alert', productId] });
-      toast.success(
+    setBusy(true);
+    try {
+      if (hasAlert) {
+        await priceAlertsApi.delete(productId);
+        await qc.invalidateQueries({ queryKey: ['price-alert', productId] });
+        toast.success(t('plugin.priceAlerts.removed', 'Price alert removed'));
+      } else {
+        const effectivePrice = basePrice * (1 - discountPct / 100);
+        await priceAlertsApi.set(
+          productId,
+          Math.round(effectivePrice * 0.9 * 100) / 100,
+        );
+        await qc.invalidateQueries({ queryKey: ['price-alert', productId] });
+        toast.success(
+          t(
+            'plugin.priceAlerts.set',
+            "Alert set! We'll email you when price drops 10%.",
+          ),
+        );
+      }
+    } catch {
+      toast.error(
         t(
-          'plugin.priceAlerts.set',
-          "Alert set! We'll email you when price drops 10%.",
+          'plugin.priceAlerts.error',
+          'Could not update your price alert. Please try again.',
         ),
       );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -71,8 +86,10 @@ export function PriceAlertWidget({
     <button
       type="button"
       onClick={toggleAlert}
+      disabled={busy}
+      aria-busy={busy}
       aria-pressed={hasAlert}
-      className={`flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-full border transition-all mb-4 ${
+      className={`flex items-center gap-2 text-sm font-medium px-4 py-2 rounded-full border transition-all mb-4 disabled:opacity-60 ${
         hasAlert
           ? 'border-amber-400 text-amber-600 bg-amber-50'
           : 'border-slate-200 text-slate-600 hover:border-amber-300 hover:text-amber-500'
