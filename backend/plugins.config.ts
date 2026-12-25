@@ -83,6 +83,16 @@ const pluginsConfig: PluginManifest = {
       workspacePath: './plugins/shopverse-us/src',
       enabled: false,
     },
+    {
+      // Philippines region pack — flat 12% VAT TaxStrategy.
+      // DISABLED by default: TaxStrategy is single-mode, so only one region
+      // pack may be active. A Philippines operator sets enabled:true here
+      // and enabled:false on the other region packs above.
+      id: '@shopverse/plugin-philippines',
+      source: 'workspace',
+      workspacePath: './plugins/shopverse-philippines/src',
+      enabled: false,
+    },
   ],
 };
 
