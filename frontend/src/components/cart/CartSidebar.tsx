@@ -12,6 +12,11 @@ import toast from "react-hot-toast";
 import { cartApi, experienceApi } from "@/lib/api";
 import { useCartStore } from "@/lib/store";
 import { calcDiscountedPrice, formatPrice, getProductImage } from "@/lib/utils";
+import { t } from "@shopverse/sdk-frontend";
+import { registerCartVi } from "./locales/vi";
+
+// Register cart strings at module load; the host picks the active locale.
+registerCartVi();
 
 export default function CartSidebar() {
   const { data: session } = useSession();
@@ -33,7 +38,7 @@ export default function CartSidebar() {
     mutationFn: (itemId: number) => cartApi.removeItem(itemId),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cart"] });
-      toast.success("Removed from bag");
+      toast.success(t("plugin.cart.removedFromBag", "Removed from bag"));
     },
   });
 
@@ -42,7 +47,7 @@ export default function CartSidebar() {
       cartApi.updateItem(itemId, quantity),
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["cart"] });
-      if (vars.quantity === 0) toast.success("Item removed");
+      if (vars.quantity === 0) toast.success(t("plugin.cart.itemRemoved", "Item removed"));
     },
   });
 
@@ -52,9 +57,9 @@ export default function CartSidebar() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cart"] });
       qc.invalidateQueries({ queryKey: ["saved-for-later"] });
-      toast.success("Saved for later");
+      toast.success(t("plugin.cart.savedForLater", "Saved for later"));
     },
-    onError: () => toast.error("Failed to save for later"),
+    onError: () => toast.error(t("plugin.cart.saveForLaterFailed", "Failed to save for later")),
   });
 
   const { data: savedItems = [] } = useQuery({
@@ -69,9 +74,9 @@ export default function CartSidebar() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["cart"] });
       qc.invalidateQueries({ queryKey: ["saved-for-later"] });
-      toast.success("Moved to bag");
+      toast.success(t("plugin.cart.movedToBag", "Moved to bag"));
     },
-    onError: () => toast.error("Failed to move to bag"),
+    onError: () => toast.error(t("plugin.cart.moveToBagFailed", "Failed to move to bag")),
   });
 
   const removeSavedMutation = useMutation({
@@ -109,7 +114,7 @@ export default function CartSidebar() {
               <div className="flex items-center gap-2">
                 <ShoppingBag className="h-5 w-5 text-violet-600" />
                 <h2 className="text-lg font-semibold text-slate-900">
-                  My Bag
+                  {t("plugin.cart.title", "My Bag")}
                 </h2>
                 <span className="bg-violet-100 text-violet-700 text-xs font-bold px-2 py-0.5 rounded-full">
                   {itemCount()}
@@ -128,13 +133,13 @@ export default function CartSidebar() {
               {!session ? (
                 <div className="flex flex-col items-center justify-center h-full text-center gap-4">
                   <ShoppingBag className="h-16 w-16 text-slate-200" />
-                  <p className="text-slate-500">Login to view your bag</p>
+                  <p className="text-slate-500">{t("plugin.cart.loginView", "Login to view your bag")}</p>
                   <Link
                     href="/login"
                     onClick={closeCart}
                     className="px-4 py-1.5 text-sm font-medium border-2 border-violet-600 text-violet-600 hover:bg-violet-50 rounded-full transition-colors"
                   >
-                    Login
+                    {t("plugin.cart.login", "Login")}
                   </Link>
                 </div>
               ) : isLoading ? (
@@ -152,14 +157,14 @@ export default function CartSidebar() {
               ) : items.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center gap-4 pt-20">
                   <ShoppingBag className="h-20 w-20 text-slate-100" />
-                  <p className="font-medium text-slate-700">Your bag is empty</p>
-                  <p className="text-sm text-slate-400">Add items to get started</p>
+                  <p className="font-medium text-slate-700">{t("plugin.cart.emptyTitle", "Your bag is empty")}</p>
+                  <p className="text-sm text-slate-400">{t("plugin.cart.emptyHint", "Add items to get started")}</p>
                   <Link
                     href="/products"
                     onClick={closeCart}
                     className="px-4 py-1.5 text-sm font-medium bg-violet-600 text-white hover:bg-violet-700 rounded-full transition-colors"
                   >
-                    Shop Now
+                    {t("plugin.cart.shopNow", "Shop Now")}
                   </Link>
                 </div>
               ) : (
@@ -249,7 +254,7 @@ export default function CartSidebar() {
                                   })
                                 }
                                 disabled={saveForLaterMutation.isPending}
-                                title="Save for later"
+                                title={t("plugin.cart.saveForLaterTitle", "Save for later")}
                                 className="p-1.5 rounded-full text-slate-400 hover:text-violet-500 hover:bg-violet-50 transition-colors"
                               >
                                 <Bookmark className="h-4 w-4" />
@@ -274,7 +279,7 @@ export default function CartSidebar() {
             {session && savedItems.length > 0 && (
               <div className="pt-4 border-t border-slate-100">
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <Bookmark className="h-3.5 w-3.5" /> Saved for Later ({savedItems.length})
+                  <Bookmark className="h-3.5 w-3.5" /> {t("plugin.cart.savedForLaterHeading", "Saved for Later")} ({savedItems.length})
                 </p>
                 <div className="space-y-3">
                   {savedItems.map((s) => {
@@ -296,13 +301,13 @@ export default function CartSidebar() {
                               disabled={moveToCartMutation.isPending}
                               className="flex items-center gap-1 text-[10px] font-semibold text-violet-600 hover:text-violet-700 disabled:opacity-50"
                             >
-                              <ShoppingCart className="h-3 w-3" /> Move to Bag
+                              <ShoppingCart className="h-3 w-3" /> {t("plugin.cart.moveToBag", "Move to Bag")}
                             </button>
                             <button
                               onClick={() => removeSavedMutation.mutate(s.variantId)}
                               className="text-[10px] text-slate-400 hover:text-rose-500"
                             >
-                              Remove
+                              {t("plugin.cart.remove", "Remove")}
                             </button>
                           </div>
                         </div>
@@ -317,24 +322,24 @@ export default function CartSidebar() {
             {items.length > 0 && session && (
               <div className="p-5 border-t border-slate-100 space-y-4 bg-white">
                 <div className="flex justify-between text-sm text-slate-500">
-                  <span>Subtotal ({itemCount()} items)</span>
+                  <span>{t("plugin.cart.subtotal", "Subtotal ({count} items)", { count: itemCount() })}</span>
                   <span className="font-semibold text-slate-900">{formatPrice(totalPrice())}</span>
                 </div>
                 <p className="text-xs text-center text-slate-400">
-                  Shipping & taxes calculated at checkout
+                  {t("plugin.cart.shippingNote", "Shipping & taxes calculated at checkout")}
                 </p>
                 <Link
                   href="/checkout"
                   onClick={closeCart}
                   className="w-full flex items-center justify-center px-8 py-3.5 text-base font-medium bg-violet-600 text-white hover:bg-violet-700 rounded-full transition-all hover:shadow-md hover:shadow-violet-200 active:scale-95"
                 >
-                  Proceed to Checkout
+                  {t("plugin.cart.checkout", "Proceed to Checkout")}
                 </Link>
                 <button
                   onClick={closeCart}
                   className="w-full text-sm text-slate-500 hover:text-violet-600 transition-colors"
                 >
-                  Continue Shopping
+                  {t("plugin.cart.continueShopping", "Continue Shopping")}
                 </button>
               </div>
             )}

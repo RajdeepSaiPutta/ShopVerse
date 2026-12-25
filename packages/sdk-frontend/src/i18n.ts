@@ -55,9 +55,23 @@ export function resetTranslations(): void {
 /**
  * Translate `key` for the active locale, falling back to `defaultEn` when no
  * translation is registered. Plugins call `t('plugin.x.cta', 'Notify me')`.
+ *
+ * Optional `values` fill `{name}` placeholders in the resolved string, so
+ * counts and totals stay inside the translated sentence instead of being
+ * concatenated in the component: `t('plugin.cart.subtotal',
+ * 'Subtotal ({count} items)', { count: 3 })`. Unknown placeholders stay
+ * as written.
  */
-export function t(key: string, defaultEn: string): string {
-  return dictionaries.get(activeLocale)?.[key] ?? defaultEn;
+export function t(
+  key: string,
+  defaultEn: string,
+  values?: Record<string, string | number>,
+): string {
+  const template = dictionaries.get(activeLocale)?.[key] ?? defaultEn;
+  if (!values) return template;
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in values ? String(values[name]) : match,
+  );
 }
 
 /**
