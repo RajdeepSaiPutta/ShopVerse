@@ -83,6 +83,17 @@ const pluginsConfig: PluginManifest = {
       workspacePath: './plugins/shopverse-us/src',
       enabled: false,
     },
+    {
+      // Malaysia region pack — configurable SST TaxStrategy (default 8%,
+      // override with SHOPVERSE_MY_SST_RATE).
+      // DISABLED by default: TaxStrategy is single-mode, so only one region
+      // pack may be active. A Malaysia operator sets enabled:true here and
+      // enabled:false on the other region packs above.
+      id: '@shopverse/plugin-malaysia',
+      source: 'workspace',
+      workspacePath: './plugins/shopverse-malaysia/src',
+      enabled: false,
+    },
   ],
 };
 
